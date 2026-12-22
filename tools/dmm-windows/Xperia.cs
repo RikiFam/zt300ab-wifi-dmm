@@ -98,9 +98,9 @@ namespace BluetoothDMM
         public long elapsed { get; set; }
         public string raw { get; set; }
 
-        public MeasurementEvent ToRow() => new MeasurementEvent
+        public MeasurementEvent ToRow(string source) => new MeasurementEvent
         {
-            Schema = 1, Source = MeasurementHistory.XperiaSource, Sequence = id,
+            Schema = 1, Source = source, Sequence = id,
             Session = "xperia-" + Guid.Parse(session).ToString("N"),
             Utc = DateTimeOffset.FromUnixTimeMilliseconds(at).UtcDateTime.ToString("o", CultureInfo.InvariantCulture),
             ElapsedMs = elapsed, Device = "ZT-300AB", DeviceId = MainWindow.MeterAddress,
@@ -111,6 +111,7 @@ namespace BluetoothDMM
 
     internal sealed class XperiaFeed
     {
+        public string journal { get; set; }
         public XperiaEvent latest { get; set; }
         public XperiaEvent[] events { get; set; }
     }
@@ -124,8 +125,11 @@ namespace BluetoothDMM
             Activate();
         }
 
-        internal const string MeterAddress = "AA:BB:CC:DD:EE:FF";
-        private volatile bool useXperia = true;
+        internal const string MeterAddress = "ZT-300AB";
+        private readonly WifiSettings wifiSettings = WifiSettings.Load();
+        private volatile bool useXperia;
+        private volatile int wifiGeneration;
+        private TcpClient liveSocket;
         private readonly HttpClient xperiaHttp = new HttpClient(new HttpClientHandler
         {
             UseProxy = false, AllowAutoRedirect = false
@@ -151,8 +155,19 @@ namespace BluetoothDMM
             SetMeasurementDisplay(null);
         }
 
-        private async Task UseWifi()
+        private async Task InitializeMeterSource()
         {
+            if (WifiSettings.ValidAddress(wifiSettings.Address)) await UseWifi(false);
+            else ClearXperia("Выберите Bluetooth или Wi-Fi в меню");
+            _ = PollXperia();
+        }
+
+        private async Task UseWifi(bool edit = true)
+        {
+            if (edit && !wifiSettings.Edit(this)) return;
+            wifiGeneration++;
+            liveSocket?.Close();
+            measurementHistory.HubSource = MeasurementHistory.XperiaSource + " · " + wifiSettings.Address;
             useXperia = true;
             _dataMonitor.AutoReconnect = false;
             if (_dataMonitor.IsConnected)
@@ -162,11 +177,10 @@ namespace BluetoothDMM
             }
             SelectedDeviceName = "ZT-300AB · Wi-Fi";
             SelectedDeviceId = MeterAddress;
-            ClearXperia("Wi-Fi · подключение к Xperia");
+            ClearXperia("Wi-Fi · подключение к телефону");
         }
 
-        private const string XperiaAddress = "192.168.1.100";
-        private const string Hub = "http://" + XperiaAddress + ":8798";
+        private string Hub => "http://" + wifiSettings.Address + ":8798";
 
         private async Task SyncXperia()
         {
@@ -175,19 +189,25 @@ namespace BluetoothDMM
             {
                 try
                 {
+                    if (!useXperia) { await Task.Delay(500); continue; }
+                    var generation = wifiGeneration;
                     var cursor = await Task.Run(() => measurementHistory.XperiaCursor);
                     var response = await xperiaHttp.GetStringAsync(Hub + "/feed?after=" + cursor).ConfigureAwait(false);
-                    if (!useXperia) { await Task.Delay(1500); continue; }
+                    if (!useXperia || generation != wifiGeneration) continue;
                     var feed = json.Deserialize<XperiaFeed>(response);
+                    var expectedSource = MeasurementHistory.XperiaSource + " · " + wifiSettings.Address +
+                        (Guid.TryParse(feed.journal, out var identity) ? " · " + identity.ToString("N") : "");
+                    if (measurementHistory.HubSource != expectedSource)
+                    { measurementHistory.HubSource = expectedSource; continue; }
                     var items = feed.events;
                     foreach (var item in items)
                     {
-                        if (historyStopping || !useXperia) break;
-                        measurementHistory.ImportXperia(item.ToRow());
+                        if (historyStopping || !useXperia || generation != wifiGeneration) break;
+                        measurementHistory.ImportXperia(item.ToRow(measurementHistory.HubSource));
                     }
                     if (items.Length == 250) continue;
                     if (useXperia && streamOnline && feed.latest?.raw != null)
-                        measurementHistory.XperiaLive(feed.latest.ToRow());
+                        measurementHistory.XperiaLive(feed.latest.ToRow(measurementHistory.HubSource));
                 }
                 catch (Exception ex) { Debug.WriteLine(ex); }
                 await Task.Delay(950).ConfigureAwait(false);
@@ -232,7 +252,9 @@ namespace BluetoothDMM
                 {
                     using (var socket = new TcpClient())
                     {
-                        var connect = socket.ConnectAsync(XperiaAddress, 8799);
+                        var generation = wifiGeneration;
+                        liveSocket = socket;
+                        var connect = socket.ConnectAsync(wifiSettings.Address, 8799);
                         if (await Task.WhenAny(connect, Task.Delay(2500)) != connect) throw new TimeoutException();
                         await connect;
                         socket.ReceiveTimeout = 3500;
@@ -240,13 +262,13 @@ namespace BluetoothDMM
                         {
                             using (var reader = new BinaryReader(socket.GetStream()))
                             {
-                                while (useXperia && !historyStopping)
+                                while (useXperia && !historyStopping && generation == wifiGeneration)
                                 {
                                     var at = IPAddress.NetworkToHostOrder(reader.ReadInt64());
                                     var packet = reader.ReadBytes(11);
                                     if (packet.Length != 11) throw new EndOfStreamException();
                                     if (socket.Available >= 19) continue;
-                                    Dispatcher.Invoke(() => ShowXperia(packet, at));
+                                    Dispatcher.Invoke(() => { if (generation == wifiGeneration) ShowXperia(packet, at); });
                                 }
                             }
                         });

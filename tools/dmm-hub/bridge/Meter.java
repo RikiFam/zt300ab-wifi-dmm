@@ -1,4 +1,4 @@
-package com.sog03.dmm;
+package com.rikifam.zt300ab.bridge;
 
 import android.app.*;
 import android.bluetooth.*;
@@ -10,7 +10,7 @@ import android.util.Log;
 import java.util.*;
 
 public final class Meter extends Service {
-    private static final String ADDRESS = "AA:BB:CC:DD:EE:FF";
+    private String address;
     private static final UUID SERVICE = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb");
     private static final UUID DATA = UUID.fromString("0000fff4-0000-1000-8000-00805f9b34fb");
     private static final UUID CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
@@ -20,6 +20,7 @@ public final class Meter extends Service {
     private Relay relay;
     private boolean running;
     private Outbox outbox;
+    private WebServer web;
     private String session;
     private long started, deadline, sent;
     private byte[] last;
@@ -38,8 +39,11 @@ public final class Meter extends Service {
         getSystemService(NotificationManager.class).createNotificationChannel(
             new NotificationChannel("meter", "Мультиметр", NotificationManager.IMPORTANCE_LOW));
         status("Ожидание мультиметра");
+        address = BridgeSettings.address(this);
+        if (!BridgeSettings.configured(this)) { stopSelf(); return; }
         outbox = new Outbox(this);
-        relay = new Relay();
+        relay = new Relay(this);
+        web = new WebServer(this, outbox);
         cpu = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dmm:receive");
         radio = getApplicationContext().getSystemService(WifiManager.class)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Dmm:stream");
@@ -53,9 +57,10 @@ public final class Meter extends Service {
     @Override public void onDestroy() {
         running = false;
         main.removeCallbacksAndMessages(null);
-        reset();
-        relay.close();
-        outbox.close();
+        if (cpu != null) reset();
+        if (web != null) web.close();
+        if (relay != null) relay.close();
+        if (outbox != null) outbox.close();
     }
 
     private void reset() {
@@ -81,11 +86,11 @@ public final class Meter extends Service {
         long now = SystemClock.elapsedRealtime();
         if (now >= deadline && (link != null || scanner != null)) reset();
         BluetoothAdapter adapter = getSystemService(BluetoothManager.class).getAdapter();
-        if (scanner == null && link == null && adapter.isEnabled()) {
+        if (scanner == null && link == null && adapter != null && adapter.isEnabled()) {
             scanner = adapter.getBluetoothLeScanner();
             if (scanner != null) {
                 deadline = now + 120000;
-                scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setDeviceAddress(ADDRESS).build()),
+                scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setDeviceAddress(address).build()),
                     new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), scan);
             }
         }
@@ -99,7 +104,7 @@ public final class Meter extends Service {
         }
 
         @Override public void onScanResult(int type, ScanResult result) {
-            if (!running || scanner == null || !ADDRESS.equals(result.getDevice().getAddress())) return;
+            if (!running || scanner == null || !address.equals(result.getDevice().getAddress())) return;
             scanner.stopScan(this);
             scanner = null;
             status("Подключение по Bluetooth");
@@ -130,8 +135,15 @@ public final class Meter extends Service {
                 BluetoothGattService service = gatt.getService(SERVICE);
                 BluetoothGattCharacteristic data = service == null ? null : service.getCharacteristic(DATA);
                 BluetoothGattDescriptor descriptor = data == null ? null : data.getDescriptor(CCC);
-                if (code != 0 || descriptor == null || !gatt.setCharacteristicNotification(data, true) ||
-                    gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) != 0) reset();
+                if (code != 0 || descriptor == null || !gatt.setCharacteristicNotification(data, true)) { reset(); return; }
+                boolean written;
+                if (Build.VERSION.SDK_INT >= 33)
+                    written = gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == 0;
+                else {
+                    descriptor.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                    written = gatt.writeDescriptor(descriptor);
+                }
+                if (!written) reset();
             });
         }
 
@@ -141,6 +153,11 @@ public final class Meter extends Service {
                 if (code != 0) reset();
                 else gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
             });
+        }
+
+        @Override public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic data) {
+            if (Build.VERSION.SDK_INT < 33 && data.getValue() != null)
+                onCharacteristicChanged(gatt, data, data.getValue().clone());
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic data, byte[] bytes) {

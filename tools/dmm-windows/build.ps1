@@ -4,6 +4,7 @@ param([switch]$StageOnly)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $work = Join-Path $root 'tmp\dmm-windows'
+if ($env:DMM_BUILD_ROOT) { $work = [System.IO.Path]::GetFullPath($env:DMM_BUILD_ROOT) }
 $output = Join-Path $root 'build\dmm-windows'
 New-Item -ItemType Directory -Force -Path $work, $output | Out-Null
 
@@ -61,7 +62,7 @@ if ($LASTEXITCODE) { throw 'Local MQTT tests failed' }
 $satellites = Join-Path $PSScriptRoot 'SatelliteAssemblies.targets'
 $winrt = Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\System.Runtime.WindowsRuntime.dll'
 if (!(Test-Path -LiteralPath $winrt)) { throw 'Windows .NET Framework WinRT runtime assembly not found' }
-& $msbuild $project -t:Build -p:Configuration=Release -p:SignManifests=false -p:DoNotReferenceWinRT=true "-p:WinRtFrameworkAssembly=$winrt" "-p:TargetFrameworkRootPath=$refRoot/build/" "-p:CustomAfterMicrosoftCommonTargets=$satellites" -v:minimal
+& $msbuild $project -t:Build -p:Configuration=Release -p:DebugType=None -p:DebugSymbols=false -p:SignManifests=false -p:DoNotReferenceWinRT=true "-p:WinRtFrameworkAssembly=$winrt" "-p:TargetFrameworkRootPath=$refRoot/build/" "-p:CustomAfterMicrosoftCommonTargets=$satellites" -v:minimal
 if ($LASTEXITCODE) { throw 'Bluetooth DMM build failed' }
 
 $compiled = Join-Path $wpf 'BluetoothDMM\bin\Portable'

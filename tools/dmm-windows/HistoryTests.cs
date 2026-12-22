@@ -139,6 +139,14 @@ internal static class HistoryTests
         resumed.ImportXperia(remote(3));
         Check(resumed.Read().Count(row => row.Source == MeasurementHistory.XperiaSource) == 3,
             "equal readings with distinct event numbers remain separate");
+        resumed.HubSource = MeasurementHistory.XperiaSource + " · another hub";
+        Check(resumed.XperiaCursor == 0, "another hub starts its own import cursor");
+        var another = remote(1);
+        another.Source = resumed.HubSource;
+        resumed.ImportXperia(another);
+        Check(resumed.XperiaCursor == 1, "same event number in another hub is retained");
+        resumed.HubSource = MeasurementHistory.XperiaSource;
+        Check(resumed.XperiaCursor == 3, "returning hub restores its own cursor");
         Console.WriteLine("History tests passed");
     }
 }

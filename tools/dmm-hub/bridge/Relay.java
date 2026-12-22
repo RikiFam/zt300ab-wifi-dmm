@@ -1,6 +1,7 @@
-package com.sog03.dmm;
+package com.rikifam.zt300ab.bridge;
 
 import android.util.Log;
+import android.content.Context;
 import java.io.*;
 import java.net.*;
 import java.nio.ByteBuffer;
@@ -12,8 +13,9 @@ final class Relay {
     private final CopyOnWriteArrayList<Peer> peers = new CopyOnWriteArrayList<>();
     private volatile ServerSocket listener;
     private volatile boolean closed;
+    private final String prefix;
 
-    Relay() { pool.execute(this::listen); }
+    Relay(Context context) { prefix = BridgeSettings.prefix(context); pool.execute(this::listen); }
 
     private void listen() {
         while (!closed) {
@@ -24,7 +26,7 @@ final class Relay {
                 while (!closed) {
                     Socket socket = server.accept();
                     String ip = socket.getInetAddress().getHostAddress();
-                    if (peers.size() >= 12 || !(ip.startsWith("192.168.1.") || socket.getInetAddress().isLoopbackAddress())) {
+                    if (peers.size() >= 12 || !(ip.startsWith(prefix) || socket.getInetAddress().isLoopbackAddress())) {
                         socket.close();
                         continue;
                     }

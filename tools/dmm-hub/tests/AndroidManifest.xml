@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rikifam.zt300ab.checks">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="33"/>
+    <application android:label="Проверка моста" android:usesCleartextTraffic="true"/>
+    <instrumentation android:name="com.rikifam.zt300ab.bridge.Checks" android:targetPackage="com.rikifam.zt300ab.bridge"/>
+</manifest>

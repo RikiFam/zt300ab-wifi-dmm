@@ -310,6 +310,12 @@ namespace BluetoothDMM
         private string xperiaSession;
         private double xperiaOffset;
         internal const string XperiaSource = "Wi-Fi · Xperia";
+        private string hubSource = XperiaSource;
+        internal string HubSource
+        {
+            get { lock (gate) return hubSource; }
+            set { lock (gate) { if (value == hubSource) return; hubSource = value; xperiaCursor = null; cursorFileLength = -1; } }
+        }
 
         internal long XperiaCursor
         {
@@ -326,7 +332,7 @@ namespace BluetoothDMM
         private void ReloadCursor(long length)
         {
             xperiaCursor = ReadFile<MeasurementEvent>(filePath)
-                .Where(e => e.Source == XperiaSource).Select(e => e.Sequence).DefaultIfEmpty(0L).Max();
+                .Where(e => e.Source == HubSource).Select(e => e.Sequence).DefaultIfEmpty(0L).Max();
             cursorFileLength = length;
         }
 
@@ -334,6 +340,7 @@ namespace BluetoothDMM
         {
             lock (gate)
             {
+                if (row.Source != HubSource) return;
                 if (row.Sequence <= XperiaCursor) return;
                 // Recheck while holding the same exclusive writer handle used for append.
                 // A competing import can have advanced the cursor since the HTTP request.

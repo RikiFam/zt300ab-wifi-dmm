@@ -134,7 +134,7 @@ def patch_main(app):
 
 def patch_wifi(text):
     text = replace_once(text, "                await SearchDevices();",
-        "                await UseWifi();\n                _ = PollXperia();")
+        "                await InitializeMeterSource();")
     text = replace_once(text, "            if (Connected == 1)", "            if (Connected == 1 && SelectedDeviceId != null)")
     text = replace_once(text, "            Measurement displayReading = null;",
         "            if (useXperia != ReferenceEquals(sender, this)) return;\n            Measurement displayReading = null;")
@@ -536,17 +536,31 @@ def main():
     patch_main(app)
     patch_picker(app)
     translate(app, project)
+    edit(app / "MainWindow.xaml.cs", lambda text: replace_once(
+        replace_once(text,
+            'client.Repository.Release.GetAll("webspiderteam", "Bluetooth-DMM-For-Windows")',
+            'client.Repository.Release.GetAll("RikiFam", "zt300ab-wifi-dmm")'),
+        'var _prefix = "WPFRelease";', 'var _prefix = "v";'))
+    edit(app / "MainWindow.xaml.cs", lambda text: replace_once(text,
+        'version.Text = "V " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString().Substring(0,4);',
+        'version.Text = "v0.2.0";'))
+    edit(app / "MainWindow.xaml.cs", lambda text: replace_once(text,
+        'new Version(System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString().Substring(0, 4))',
+        'System.Reflection.Assembly.GetExecutingAssembly().GetName().Version'))
+    edit(app / "Properties/AssemblyInfo.cs", lambda text: text.replace(
+        'AssemblyVersion("1.28.0.0")', 'AssemblyVersion("0.2.0.0")').replace(
+        'AssemblyFileVersion("1.28.0.0")', 'AssemblyFileVersion("0.2.0.0")'))
     edit(app / "App.xaml.cs", lambda text: replace_once(text,
         "            Application.Current.DispatcherUnhandledException +=",
         "            if (!StartSingleInstance()) { Shutdown(); return; }\n"
         "            Application.Current.DispatcherUnhandledException +="))
-    for name in ("MeasurementHistory.cs", "MeasurementHistoryWindow.cs", "LocalMqttBroker.cs", "Xperia.cs"):
+    for name in ("MeasurementHistory.cs", "MeasurementHistoryWindow.cs", "LocalMqttBroker.cs", "Xperia.cs", "WifiSettings.cs"):
         shutil.copyfile(project / name, app / name)
     edit(app / "BluetoothDMM.csproj", lambda text: replace_once(text, '    <Reference Include="System.Xml" />',
         '    <Reference Include="System.Xml" />\n    <Reference Include="System.Web.Extensions" />'))
     edit(app / "BluetoothDMM.csproj", lambda text: replace_once(text, '    <Compile Include="MainWindow.xaml.cs">',
         '    <Compile Include="LocalMqttBroker.cs" />\n    <Compile Include="MeasurementHistory.cs" />\n    <Compile Include="MeasurementHistoryWindow.cs" />\n'
-        '    <Compile Include="Xperia.cs" />\n    <Compile Include="MainWindow.xaml.cs">'))
+        '    <Compile Include="WifiSettings.cs" />\n    <Compile Include="Xperia.cs" />\n    <Compile Include="MainWindow.xaml.cs">'))
     winrt = '<HintPath>$(WinRtFrameworkAssembly)</HintPath>\n      <Private>true</Private>'
     edit(app / "BluetoothDMM.csproj", lambda text: re.sub(
         r'<HintPath>[^<]*Framework\\.NETCore\\v4.5\\System.Runtime.WindowsRuntime.dll</HintPath>', winrt, text))

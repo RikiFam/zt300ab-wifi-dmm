@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.sog03.dmm">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rikifam.zt300ab.bridge" android:versionCode="1" android:versionName="0.2.0">
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <application android:label="Мультиметр · мост" android:usesCleartextTraffic="true" android:allowBackup="false">
-        <activity android:name=".Launch" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
+        <activity android:name=".Launch" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

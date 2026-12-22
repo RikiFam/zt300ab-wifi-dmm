@@ -1,5 +1,6 @@
 tmp/
 build/
+dist/
 logs/
 toolchain/
 __pycache__/
