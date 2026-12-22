@@ -1,0 +1,33 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Build localized resources using Roslyn when the .NET Framework SDK linker is absent. -->
+  <PropertyGroup>
+    <GenerateSatelliteAssembliesForCore>true</GenerateSatelliteAssembliesForCore>
+    <CreateSatelliteAssembliesDependsOn>$(CreateSatelliteAssembliesDependsOn);GenerateLocalSatellites</CreateSatelliteAssembliesDependsOn>
+  </PropertyGroup>
+  <Target Name="GenerateLocalSatellites"
+          Condition="'@(_SatelliteAssemblyResourceInputs)' != ''"
+          Inputs="$(MSBuildAllProjects);@(_SatelliteAssemblyResourceInputs);$(IntermediateOutputPath)$(TargetName)$(TargetExt)"
+          Outputs="$(IntermediateOutputPath)%(_SatelliteAssemblyResourceInputs.Culture)\$(TargetName).resources.dll">
+    <PropertyGroup>
+      <LocalSatelliteCulture>%(_SatelliteAssemblyResourceInputs.Culture)</LocalSatelliteCulture>
+      <LocalSatelliteDir>$(IntermediateOutputPath)$(LocalSatelliteCulture)\</LocalSatelliteDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(LocalSatelliteDir)" />
+    <GetAssemblyIdentity AssemblyFiles="$(IntermediateOutputPath)$(TargetName)$(TargetExt)">
+      <Output TaskParameter="Assemblies" ItemName="LocalSatelliteParent" />
+    </GetAssemblyIdentity>
+    <ItemGroup>
+      <LocalSatelliteAttribute Include="System.Reflection.AssemblyCultureAttribute">
+        <_Parameter1>$(LocalSatelliteCulture)</_Parameter1>
+      </LocalSatelliteAttribute>
+      <LocalSatelliteAttribute Include="System.Reflection.AssemblyVersionAttribute">
+        <_Parameter1>%(LocalSatelliteParent.Version)</_Parameter1>
+      </LocalSatelliteAttribute>
+    </ItemGroup>
+    <WriteCodeFragment AssemblyAttributes="@(LocalSatelliteAttribute)" Language="C#"
+                       OutputFile="$(LocalSatelliteDir)$(TargetName).resources.cs" />
+    <Csc Sources="$(LocalSatelliteDir)$(TargetName).resources.cs"
+         References="@(ReferencePath)" Resources="@(_SatelliteAssemblyResourceInputs)" TargetType="Library"
+         OutputAssembly="$(LocalSatelliteDir)$(TargetName).resources.dll" NoStandardLib="true" Deterministic="true" />
+  </Target>
+</Project>

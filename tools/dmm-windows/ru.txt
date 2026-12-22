@@ -1,0 +1,59 @@
+[xaml]
+Data Viewer	Просмотр графика
+Reset View	Сбросить вид
+Zoom and Fit Data	Показать весь график
+Id:	Идентификатор:
+Mac:	MAC:
+Device Type: 	Тип прибора:
+Aneng, B-Side, Zoyi Type	ANENG, BSIDE, ZOYI
+Owon Old Type (B35T e.g)	OWON, ранние модели (например B35T)
+Owon Plus Type (B35t+, B41t+ e.g)	OWON Plus (например B35T+, B41T+)
+AICARE Devices (AP-570C-APP e.g Inteligent Clamp Meter app)	AICARE (например AP-570C-APP)
+Uni-T Device With Bluetooth	UNI-T с Bluetooth
+Voltcraft VC800 and VC900 Series	Voltcraft серий VC800 и VC900
+Open New	Открыть файл
+For help please visit wiki on Github Page	Справка доступна в вики проекта на GitHub
+Special Thanks to 	Благодарность:
+ludwich66 on Github	ludwich66 на GitHub
+Ok	ОК
+battery level: --	Заряд батареи: —
+NCV	БЕСК.
+HOLD	УДЕРЖ.
+MIN	МИН.
+MAX	МАКС.
+ZERO	НУЛЬ
+Show App	Показать окно
+Quit	Выход
+MODE	РЕЖИМ
+By WebSpiderTeam	Автор — WebSpiderTeam
+Use New style Icons	Использовать новые значки
+Use needle style in Analog Diplay	Показывать стрелку на аналоговой шкале
+Analog Display Indicator Color	Цвет указателя аналоговой шкалы
+MQTT Client Connection Settings	Настройки MQTT
+Send Each Values One By One	Отправлять значения отдельно
+Checking for Updates. Please wait...	Проверяем обновления…
+Use Fake Version value:	Использовать тестовый номер версии:
+[code]
+Application Error	Ошибка приложения
+Must select a device	Выберите устройство.
+Not TESTTED with this Device Type. Please Contact with us on Github	Работа с этим типом прибора ещё не проверена. Напишите разработчику на GitHub.
+battery level: --	Заряд батареи: —
+MQTT Connection error;\n	Ошибка подключения к MQTT.\n
+\nPlease check your MQTT settings!	\nПроверьте настройки MQTT.
+An application error occurred.\n	В приложении произошла ошибка.\n
+Please check whether your data is correct and repeat the action. 	Проверьте введённые данные и повторите действие.\u0020
+If this error occurs again there seems to be a more serious malfunction in the application, and you better close it.\n\n	Если ошибка повторится, закройте приложение.\n\n
+Error: {0}\n\nDo you want to continue?\n	Ошибка: {0}\n\nПродолжить работу?\n
+(if you click Yes you will continue with your work, if you click No the application will close)	«Да» — продолжить. «Нет» — закрыть приложение.
+WARNING: The application will close. Any changes will not be saved!\nDo you really want to close it?	Приложение закроется. Несохранённые изменения могут быть потеряны.\nЗакрыть?
+Close the application!	Закрытие приложения
+[resource]
+About	О программе
+AboutSoftware	О программе
+Connect	Подключить
+Connected	подключён
+Disconnected	отключён
+Peek	ПИК
+InRush	ПУСКОВОЙ
+TrueRMS	ИСТИННОЕ СКЗ
+Values	Поля измерения

@@ -1,0 +1,89 @@
+<Popup StaysOpen="False" Width="230" x:Name="MyPopup" Closed="MyPopup_Closed">
+    <Border Background="#2E333A" BorderBrush="#414A55" BorderThickness="1" UseLayoutRounding="True"
+            SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
+        <StackPanel>
+            <Border BorderBrush="#47515C" BorderThickness="0,0,0,1" Height="48">
+                <Grid>
+                    <Button x:Name="Tg_Btn2" Width="20" Height="20" HorizontalAlignment="Left"
+                            Margin="16,0,0,0" BorderThickness="0" Style="{StaticResource b_style}"
+                            ToolTip="Закрыть меню" Click="Tg_Btn_Unchecked">
+                        <Button.Background><ImageBrush ImageSource="Assets/tgBtn_MouseOver.png"/></Button.Background>
+                    </Button>
+                    <TextBlock Text="Меню" FontSize="16" FontWeight="SemiBold" Foreground="White"
+                               Margin="52,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+            <ListView x:Name="LV" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,4"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListViewItem">
+                                    <Grid x:Name="Row" Background="Transparent" Height="36">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="52"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="24"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ContentPresenter Width="22" Height="22" HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{TemplateBinding Tag}" Foreground="#F3F6FA"
+                                                   FontSize="13" VerticalAlignment="Center"/>
+                                        <Path x:Name="Arrow" Grid.Column="2" Visibility="Collapsed" Data="M0,0 L5,5 0,10"
+                                              Stroke="#54D1C9" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                              HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="Tag" Value="Вид">
+                                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="#445364"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="#445364"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListViewItem x:Name="WifiMeter" Tag="Wi-Fi через Xperia">
+                    <Grid>
+                        <Path Stroke="#66D4FA" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M1,7 Q11,-1 21,7 M4,10.5 Q11,4.5 18,10.5 M7.5,14 Q11,11 14.5,14"/>
+                        <Ellipse Width="3.6" Height="3.6" Fill="#66D4FA" Margin="0,0,0,2" VerticalAlignment="Bottom"/>
+                    </Grid>
+                </ListViewItem>
+                <ListViewItem x:Name="ConnectTo" Tag="Bluetooth напрямую">
+                    <!-- icon:ConnectTo -->
+                </ListViewItem>
+                <ListViewItem x:Name="ViewMenu" Tag="Вид" MouseMove="ViewMenu_MouseMove" MouseLeave="MyPopupViewSub_MouseLeave">
+                    <!-- icon:ViewMenu -->
+                </ListViewItem>
+                <ListViewItem x:Name="MeasurementHistoryItem" Tag="Память мультиметра">
+                    <Grid>
+                        <Rectangle Margin="2,1.5" RadiusX="3" RadiusY="3" Stroke="#6ADAC0" StrokeThickness="1.6"/>
+                        <Path Stroke="#6ADAC0" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" Data="M5,12 L8,12 10,7 13,15 15,10 17,10"/>
+                    </Grid>
+                </ListViewItem>
+                <ListViewItem x:Name="Settings" Tag="Настройки">
+                    <!-- icon:Settings -->
+                </ListViewItem>
+                <ListViewItem x:Name="About" Tag="О программе">
+                    <!-- icon:About -->
+                </ListViewItem>
+            </ListView>
+            <Border Height="36" BorderBrush="#47515C" BorderThickness="0,1,0,0" Padding="15,0">
+                <DockPanel VerticalAlignment="Center" TextElement.Foreground="#C6CED7" TextElement.FontSize="11">
+                    <TextBlock x:Name="version" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                    <TextBlock Text="Автор — WebSpiderTeam" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</Popup>

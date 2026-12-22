@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101619">
+<title>Мультиметр</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101619;color:#f2f7f8;font:16px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(920px,100%);margin:auto;padding:20px 16px 48px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{font-weight:600;flex-wrap:wrap}
+#status{font-size:14px;color:#ffd288}
+#status.live,#unit{color:#61e2c2}
+#mode{text-align:center;font-size:clamp(18px,3vw,24px);margin-top:34px}
+output{display:flex;align-items:baseline;justify-content:center;gap:12px;font-size:clamp(45px,15vw,106px);font-weight:650;letter-spacing:-.04em}
+#unit{font-size:.46em;letter-spacing:0}
+#detail,small,time,#range{font-size:14px;color:#b1c2c8}
+#detail{text-align:center;min-height:24px}
+section{margin-top:24px;border-top:1px solid #334249;padding-top:16px}
+h2{font-size:18px;margin:0}
+canvas{display:block;width:100%;height:174px;margin-top:12px}
+select,button{background:#1c282e;border:1px solid #3c5159;border-radius:9px;color:inherit;padding:10px;font:inherit;max-width:60%}
+button{margin:16px auto;display:block}
+[hidden]{display:none}
+.event{padding:12px 0;border-bottom:1px solid #28363b}
+.event b{white-space:nowrap;font-size:19px}
+small{display:block;margin-top:4px}
+</style>
+<main>
+<header>ZOYI ZT-300AB <span id="status">Подключение…</span></header>
+<div id="mode">Мультиметр</div>
+<output><span id="value">—</span><span id="unit"></span></output>
+<div id="detail"></div>
+<section>
+<div class="row"><h2>График</h2><span id="range"></span></div>
+<canvas aria-label="Последние показания одного режима"></canvas>
+</section>
+<section>
+<div class="row"><h2>Журнал</h2><select aria-label="Режим"><option value="">Все режимы</option></select></div>
+<div id="history"></div>
+<button hidden>Показать ещё</button>
+</section>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+const historyRows = $('#history'), filter = $('select'), more = $('button');
+let events = [], after = -1, earlier = false;
+const clock = ms => new Date(ms).toLocaleTimeString('ru-RU') + '.' + String(ms % 1000).padStart(3,'0');
+const display = r => /^[. ]*[0O][. ]*L$/i.test(r.display) ? 'OL' : r.display;
+// Eleven-byte ZT-300AB display layout from Bluetooth DMM 1.28 (DecoderBluetoothDMM.cs).
+function decode(event) {
+    if (!event.raw) return event;
+    const bytes=atob(event.raw);
+    const data=[65,33,115,85,162,193,50,113,102,170,59].map((mask,i)=>bytes.charCodeAt(i)^mask);
+    const bit=i=>Boolean(data[i>>3] & (128>>(i%8)));
+    const digits=[0,126,19,53,23,117,116,49,4,123,10,93,79,46,103,119,74,127,111];
+    let display='';
+    for(let i=3;i<7;i++){
+        if(data[i]&16) display+=i===3?'-':'.';
+        const segments=((data[i]>>5)<<4)|(data[i+1]&15);
+        display+=' AUTOEFL-0123456789'[digits.indexOf(segments)] || '?';
+    }
+    display=display.trim();
+    const unit=[[57,'°C'],[58,'°F'],[74,'m'],[75,'V'],[64,'n'],[65,'m'],[66,'μ'],[67,'F'],[69,'%'],
+        [76,'M'],[77,'k'],[78,'Ω'],[79,'Hz'],[85,'μ'],[84,'m'],[72,'A']].filter(([i])=>bit(i)).map(pair=>pair[1]).join('');
+    const current=(bit(68)?'AC':'')+(bit(73)?'DC':'');
+    let mode='Неизвестный режим';
+    if (bit(56)) mode=bit(28)?'Диод + прозвонка':'Диод';
+    else if (bit(28)) mode='Прозвонка';
+    else if (display==='EF') mode='Бесконтактная проверка';
+    else if (display==='AUTO') mode='Автовыбор измерения';
+    else if (unit.endsWith('V')) mode=('Напряжение '+current).trim();
+    else if (unit.endsWith('A')) mode=('Ток '+current).trim();
+    else if (unit.endsWith('Ω')) mode='Сопротивление';
+    else if (unit.startsWith('°')) mode='Температура';
+    else if (unit.endsWith('F')) mode='Ёмкость';
+    else if (unit.endsWith('Hz')) mode='Частота';
+    else if (unit==='%') mode='Коэффициент заполнения';
+    const flags=[[59,'HOLD'],[30,'REL'],[70,'MIN'],[71,'MAX'],[68,'True RMS'],[31,'Батарея']]
+        .filter(([i])=>bit(i)).map(pair=>pair[1]).join(', ');
+    event.reading={display,unit,current,auto:bit(87),mode,flags};
+    return event;
+}
+const title = r => ({'Напряжение AC':'Переменное напряжение','Напряжение DC':'Постоянное напряжение',
+    'Ток AC':'Переменный ток','Ток DC':'Постоянный ток'})[r.mode] || r.mode;
+function render() {
+    const rows = events.filter(e => !filter.value || e.reading?.mode === filter.value);
+    const list = document.createDocumentFragment();
+    for (const e of rows.slice().reverse()) {
+        const r = e.reading, item = document.createElement('div');
+        item.className = 'row event';
+        const label = document.createElement('div'), when = document.createElement('small'), number = document.createElement('b');
+        label.textContent = r ? title(r) : 'Связь прервана';
+        when.textContent = new Date(e.at).toLocaleDateString('ru-RU') + ' · ' + clock(e.at);
+        if (r?.flags) when.textContent += ' · ' + r.flags;
+        number.textContent = r ? display(r) + ' ' + r.unit : '—';
+        label.append(when);
+        item.append(label,number);
+        list.append(item);
+    }
+    historyRows.replaceChildren(list);
+    if (!rows.length) historyRows.textContent = 'Пока нет измерений';
+    more.hidden = !earlier;
+    plot();
+}
+function plot() {
+    const canvas = $('canvas'), ctx = canvas.getContext('2d');
+    const w = canvas.clientWidth, h = canvas.clientHeight, scale = devicePixelRatio || 1;
+    canvas.width = w*scale;
+    canvas.height = h*scale;
+    ctx.scale(scale,scale);
+    ctx.font = '13px system-ui';
+    ctx.fillStyle = '#b1c2c8';
+    const end = events.findLastIndex(e => e.reading && (!filter.value || e.reading.mode === filter.value));
+    const last = events[end], points = [];
+    for (let i=end; i>=0 && points.length<120; i--) {
+        const e = events[i], r = e.reading;
+        if (!r || e.session !== last.session || r.mode !== last.reading.mode || r.unit !== last.reading.unit) break;
+        if (!r.display || !Number.isFinite(Number(r.display))) break;
+        points.unshift([e.elapsed,Number(r.display),e.at]);
+    }
+    $('#range').textContent = points.length ? last.reading.unit : '';
+    if (!points.length) {
+        ctx.fillText('Ожидание числового показания',8,h/2);
+        return;
+    }
+    const values = points.map(p=>p[1]), low=Math.min(...values), high=Math.max(...values);
+    const span = points.at(-1)[0]-points[0][0] || 1;
+    for(let i=0;i<5;i++){
+        const y=14+i*(h-48)/4;
+        ctx.fillStyle='#324248';
+        ctx.fillRect(64,y,w-72,1);
+        ctx.fillStyle='#b1c2c8';
+        if(high!==low || i===2) ctx.fillText(String(+(high-(high-low)*i/4).toPrecision(4)),0,y+4);
+    }
+    ctx.fillText(clock(points[0][2]),64,h-5);
+    if(points.length>1) ctx.fillText(clock(last.at),w-86,h-5);
+    ctx.lineWidth=2.5;
+    ctx.strokeStyle=ctx.fillStyle='#61e2c2';
+    ctx.beginPath();
+    for(const [t,v] of points){
+        const x=64+(w-72)*(t-points[0][0])/span;
+        const y=14+(h-48)*(high===low?.5:(high-v)/(high-low));
+        ctx.lineTo(x,y);
+        ctx.fillRect(x-2,y-2,4,4);
+    }
+    ctx.stroke();
+}
+function addModes(rows) {
+    for(const {reading:r} of rows) {
+        if(r && !Array.from(filter.options).some(o=>o.value===r.mode)) filter.add(new Option(title(r),r.mode));
+    }
+}
+async function request(query) {
+    const response = await fetch('/feed?'+query,{signal:AbortSignal.timeout(3200)});
+    if(!response.ok) throw Error(response.status);
+    const data=await response.json();
+    data.events.forEach(decode);
+    return data;
+}
+function live(r, status, seen) {
+    $('#status').textContent=status;
+    $('#status').classList.toggle('live',!!r);
+    $('#mode').textContent=r ? title(r) : 'Мультиметр';
+    $('#value').textContent=r ? display(r) : '—';
+    $('#unit').textContent=r?.unit || '';
+    $('#detail').textContent=r ? [r.current,r.auto?'Автодиапазон':'',r.flags,clock(seen)].filter(Boolean).join(' · ') : '';
+}
+async function update() {
+    try {
+        const data = await request('after='+after);
+        if(after<0) earlier=data.events.length===80;
+        if(data.events.length || after<0) {
+            events.push(...data.events);
+            addModes(data.events);
+            after = events.at(-1)?.id || 0;
+            render();
+        }
+    } catch { /* Retry journal independently of live measurements. */ }
+    setTimeout(update,document.hidden ? 2500 : 900);
+}
+const stream = new EventSource('/live');
+stream.onmessage = event => {
+    const data = JSON.parse(event.data);
+    live(data.online ? decode(data.latest).reading : null, data.online ? '● В сети' : 'Прибор отключён',data.seen);
+};
+stream.onerror = () => live(null,'Нет связи с Xperia');
+more.onclick=async()=>{
+    more.disabled=true;
+    try {
+        const data=await request('before='+events[0].id);
+        earlier=data.events.length===80;
+        events.unshift(...data.events);
+        addModes(data.events);
+        render();
+    } finally { more.disabled=false; }
+};
+filter.onchange=render;
+window.onresize=plot;
+update();
+</script>
+</html>

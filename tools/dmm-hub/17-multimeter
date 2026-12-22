@@ -1,0 +1,5 @@
+#!/data/data/com.termux/files/usr/bin/sh
+export PATH=/data/data/com.termux/files/usr/bin:/system/bin
+umask 077
+cd "$HOME/server/dmm" || exit 1
+nohup flock -n hub.lock sh -c 'while true; do python -B hub.py; sleep 5; done' </dev/null >>hub.log 2>&1 &

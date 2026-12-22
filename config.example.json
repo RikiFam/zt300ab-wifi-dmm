@@ -1,0 +1,5 @@
+{
+  "meterAddress": "AA:BB:CC:DD:EE:FF",
+  "hubAddress": "192.168.1.100",
+  "lanPrefix": "192.168.1."
+}
